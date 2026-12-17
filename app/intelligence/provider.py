@@ -46,7 +46,7 @@ class OpenRouterProvider:
         self.client = AsyncOpenAI(
             api_key=self.settings.llm_api_key,
             base_url=self.settings.llm_base_url,
-            timeout=self.settings.http_timeout_seconds,
+            timeout=self.settings.llm_timeout_seconds,
             max_retries=2,
             http_client=http_client,
             default_headers={"X-Title": "Content Intelligence"} if self.settings.llm_provider == "openrouter" else None,
@@ -117,7 +117,7 @@ class OpenRouterProvider:
                     "subcategory when relevant. Do not infer credibility from unsupported claims; credibility is "
                     "assessed separately from source identity. Return exactly one result per item_index."),
             payload={"categories": categories or [],
-                     "items": [{**{key: value for key, value in item.items() if key != "source_id"},
+                     "items": [{**{key: value for key, value in item.items() if key not in {"source_id", "id"}},
                                 "item_index": index, "text": (item.get("text") or "")[:4000]}
                                for index, item in enumerate(items)]},
             max_tokens=3500,

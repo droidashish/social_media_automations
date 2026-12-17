@@ -1,4 +1,5 @@
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 from uuid import UUID
 
@@ -51,9 +52,17 @@ async def _classify(provider: OpenRouterProvider, candidates: list[dict[str, Any
                     priors: dict[str, float], categories: list[dict[str, Any]]) -> tuple[int, list[UsageRecord]]:
     classified = 0
     usage_rows = []
-    for offset in range(0, len(candidates), batch_size):
+    total_batches = (len(candidates) + batch_size - 1) // batch_size
+    for batch_number, offset in enumerate(range(0, len(candidates), batch_size), start=1):
         batch = candidates[offset:offset + batch_size]
-        response, usage = await provider.classify(batch, categories=categories)
+        logger.info("classification_batch_started", batch=batch_number, total_batches=total_batches,
+                    candidate_count=len(batch))
+        request_started = perf_counter()
+        try:
+            response, usage = await provider.classify(batch, categories=categories)
+        except Exception:
+            logger.exception("classification_batch_failed", batch=batch_number, total_batches=total_batches)
+            raise
         updates = []
         for classification in response.items:
             candidate = batch[classification.item_index]
@@ -87,12 +96,17 @@ async def _classify(provider: OpenRouterProvider, candidates: list[dict[str, Any
                 ))
         classified += len(updates)
         usage_rows.append(usage)
+        logger.info("classification_batch_completed", batch=batch_number, total_batches=total_batches,
+                    classified=classified, elapsed_seconds=round(perf_counter() - request_started, 2),
+                    model=usage.model, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
     return classified, usage_rows
 
 
 async def _summarize(provider: OpenRouterProvider, candidates: list[dict[str, Any]]) -> tuple[int, UsageRecord | None]:
     if not candidates:
         return 0, None
+    logger.info("editorial_synthesis_started", item_count=len(candidates))
+    request_started = perf_counter()
     response, usage = await provider.summarize(candidates)
     by_index = {item.item_index: item for item in response.items}
     async with SessionLocal() as session:
@@ -113,6 +127,9 @@ async def _summarize(provider: OpenRouterProvider, candidates: list[dict[str, An
                 input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
                 estimated_cost_usd=_estimated_cost(usage),
             ))
+    logger.info("editorial_synthesis_completed", item_count=len(candidates), model=usage.model,
+                elapsed_seconds=round(perf_counter() - request_started, 2),
+                input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
     return len(candidates), usage
 
 
@@ -157,6 +174,9 @@ async def analyze_pending(provider: OpenRouterProvider | None = None) -> dict[st
             "external_id": item.external_id, "url": item.canonical_url, "title": item.title or "",
             "text": item.raw_text or "", "engagement": item.engagement_metadata or {},
         } for item, source_name in rows]
+        logger.info("analysis_candidates_loaded", candidate_count=len(candidates),
+                    candidate_limit=settings.llm_max_candidates,
+                    batch_size=settings.llm_batch_size)
         classified, classify_usage = await _classify(
             active_provider, candidates, settings.llm_batch_size, _ranking_priors(), configured_categories()
         ) if candidates else (0, [])
@@ -176,6 +196,8 @@ async def analyze_pending(provider: OpenRouterProvider | None = None) -> dict[st
             "title": item.title or "", "text": item.raw_text or "", "category": item.category or "",
             "content_type": item.content_type or "", "quality_score": item.quality_score,
         } for item, source_name in ranked_rows]
+        logger.info("analysis_summary_candidates_loaded", candidate_count=len(summary_inputs),
+                    summary_limit=settings.llm_summary_limit)
         summarized, summary_usage = await _summarize(active_provider, summary_inputs)
         report["summarized"] = summarized
         if summary_usage:

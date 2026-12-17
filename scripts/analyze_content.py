@@ -2,9 +2,12 @@ import asyncio
 import json
 
 from app.pipeline.analysis import analyze_pending
+from app.config import get_settings
+from app.utils.logging import configure_logging
 
 
 async def main() -> None:
+    configure_logging(get_settings().log_level)
     try:
         report = await analyze_pending()
     except Exception as exc:

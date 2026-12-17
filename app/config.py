@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     enable_news: bool = False
     log_level: str = "INFO"
     http_timeout_seconds: float = Field(default=15.0, gt=0, le=120)
+    llm_timeout_seconds: float = Field(default=120.0, gt=0, le=300)
     collection_item_limit: int = Field(default=50, gt=0, le=500)
     collection_concurrency: int = Field(default=8, gt=0, le=32)
     llm_batch_size: int = Field(default=10, gt=0, le=50)

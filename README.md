@@ -48,7 +48,7 @@ docker compose exec app python -m scripts.test_openrouter
 docker compose exec app python -m scripts.analyze_content
 ```
 
-The first command makes two small live API requests using synthetic text, validates both structured response types, and prints the actual models and usage. It does not read or write your database. The analysis command classifies up to `LLM_MAX_CANDIDATES` pending items in batches, then summarizes up to `LLM_SUMMARY_LIMIT` top-ranked items. Defaults are 400 candidates, batch size 10, and 15 summaries. It stores scores, editorial notes, story clusters, token use, and any available/configured cost in PostgreSQL. It does not send email yet.
+The first command makes two small live API requests using synthetic text, validates both structured response types, and prints the actual models and usage. It does not read or write your database. The analysis command logs each classification batch and synthesis stage while running. It classifies up to `LLM_MAX_CANDIDATES` pending items, then summarizes up to `LLM_SUMMARY_LIMIT` top-ranked items. Defaults are 400 candidates, batch size 10, and 15 summaries; set `LLM_MAX_CANDIDATES=10` temporarily for a smaller analysis run. The model timeout defaults to 120 seconds. It stores scores, editorial notes, story clusters, token use, and any available/configured cost in PostgreSQL. It does not send email yet.
 
 ## Configuration and integrations
 
