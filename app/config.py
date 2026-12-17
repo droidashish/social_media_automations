@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     news_api_key: Optional[str] = None
     timezone: str = "Asia/Kolkata"
     briefing_time: str = "19:00"
+    enable_scheduler: bool = False
     enable_x: bool = True
     enable_linkedin: bool = False
     enable_rss: bool = True

@@ -67,14 +67,35 @@ docker compose up --build -d app
 docker compose exec app python -m scripts.send_test_email
 ```
 
-After the test arrives, build and send today’s briefing:
+After the test arrives, build and send today’s briefing immediately:
 
 ```sh
 docker compose exec app python -m scripts.generate_brief
 docker compose exec app python -m scripts.run_daily_brief
 ```
 
-The brief selects up to 15 analyzed items discovered today and creates source-linked themes, ideas, and post angles. Resend delivery uses a stable per-date idempotency key; a database row lock prevents concurrent duplicate sends. Sending is manual for now; the 7 PM IST schedule comes later.
+The brief selects up to 15 analyzed items discovered today and creates source-linked themes, ideas, and post angles. Resend delivery uses a stable per-date idempotency key; a database row lock prevents concurrent duplicate sends. `run_daily_brief` runs immediately; it does not wait for 7 PM.
+
+## Automatic daily schedule
+
+The app can collect at 6:00 AM, 9:00 AM, noon, 3:00 PM, 5:00 PM, and 5:30 PM, then starts analysis and email delivery at `BRIEFING_TIME` (default 7:00 PM) in `TIMEZONE` (default `Asia/Kolkata`). The evening job analyzes pending content first, so the message can arrive later than 7:00 PM if analysis or Resend takes time. If analysis fails, it does not send a made-up briefing.
+
+To enable it, make sure `RESEND_API_KEY`, `EMAIL_TO`, `EMAIL_FROM`, and your LLM settings work. `EMAIL_FROM` must use a domain verified in Resend; the `onboarding@resend.dev` test sender is not a production sender for arbitrary recipients. After a successful test email, add these to `.env` (or copy the scheduler setting from `.env.example`):
+
+```env
+TIMEZONE=Asia/Kolkata
+BRIEFING_TIME=19:00
+ENABLE_SCHEDULER=true
+```
+
+Then restart the app so it loads the settings:
+
+```sh
+docker compose up --build -d app
+docker compose logs -f app
+```
+
+The app must remain running for scheduled jobs to execute. Run a single app instance to avoid duplicate schedulers; the database and Resend idempotency safeguards also protect daily sends. A laptop only schedules while Docker and the laptop are on, so use an always-on VPS for unattended daily delivery. To send today’s actual analysis now, run `docker compose exec app python -m scripts.run_daily_brief`; it starts right away and uses the same daily duplicate-send protection.
 
 ## Configuration and integrations
 
@@ -97,4 +118,4 @@ To run against a local PostgreSQL instance, set `DATABASE_URL` to its async URL 
 
 ## Deployment
 
-On an Ubuntu VPS, install Docker Engine and Compose, configure `.env` with a strong database password and provider credentials, then run `docker compose up --build -d`. Keep the database volume backed up and put a TLS reverse proxy in front of any public API endpoints. Daily scheduling, email delivery, and the admin API are later milestones.
+On an Ubuntu VPS, install Docker Engine and Compose, configure `.env` with a strong database password and provider credentials, set `ENABLE_SCHEDULER=true`, then run `docker compose up --build -d`. Keep the database volume backed up and put a TLS reverse proxy in front of any public API endpoints. The scheduler runs in the app process; keep one app instance running.

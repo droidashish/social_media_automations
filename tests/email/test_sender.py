@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.email.sender import EmailConfigurationError, ResendSender
+from app.email.sender import EmailConfigurationError, ResendAPIError, ResendSender
 
 
 @pytest.mark.asyncio
@@ -36,3 +36,19 @@ def test_resend_sender_requires_key_and_sender_recipient_addresses():
         ResendSender(settings=Settings(_env_file=None))
     with pytest.raises(EmailConfigurationError, match="EMAIL_FROM and EMAIL_TO"):
         ResendSender(api_key="test-key", settings=Settings(_env_file=None))
+
+
+@pytest.mark.asyncio
+async def test_resend_sender_surfaces_provider_validation_message():
+    async def handler(request):
+        return httpx.Response(422, json={"name": "validation_error", "message": "The from address is invalid."})
+
+    settings = Settings(_env_file=None, resend_api_key="test-key", email_from="invalid",
+                        email_to="reader@example.com")
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    sender = ResendSender(client=client, settings=settings)
+    try:
+        with pytest.raises(ResendAPIError, match="The from address is invalid"):
+            await sender.send("Subject", "<p>hello</p>", "test/422")
+    finally:
+        await client.aclose()

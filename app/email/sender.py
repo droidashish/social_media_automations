@@ -10,6 +10,10 @@ class EmailConfigurationError(RuntimeError):
     pass
 
 
+class ResendAPIError(RuntimeError):
+    pass
+
+
 class ResendSender:
     endpoint = "https://api.resend.com/emails"
 
@@ -31,17 +35,29 @@ class ResendSender:
             await self.client.aclose()
 
     async def send(self, subject: str, html: str, idempotency_key: str) -> dict[str, Any]:
-        response = await request(
-            self.client,
-            "POST",
-            self.endpoint,
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json",
-                "Idempotency-Key": idempotency_key,
-            },
-            json={"from": self.email_from, "to": self.recipients, "subject": subject, "html": html},
-        )
+        try:
+            response = await request(
+                self.client,
+                "POST",
+                self.endpoint,
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                    "Idempotency-Key": idempotency_key,
+                },
+                json={"from": self.email_from, "to": self.recipients, "subject": subject, "html": html},
+            )
+        except httpx.HTTPStatusError as exc:
+            try:
+                error_data = exc.response.json()
+            except ValueError:
+                error_data = {}
+            message = error_data.get("message") if isinstance(error_data, dict) else None
+            error_name = error_data.get("name") if isinstance(error_data, dict) else None
+            details = ": ".join(str(value) for value in (error_name, message) if value)
+            if not details:
+                details = exc.response.text[:1000] or "No error details returned"
+            raise ResendAPIError(f"Resend rejected the email (HTTP {exc.response.status_code}): {details}") from exc
         data = response.json()
         if not isinstance(data, dict) or not data.get("id"):
             raise RuntimeError("Resend response did not contain an email id")
