@@ -104,6 +104,8 @@ class DailyBrief(Base):
     brief_date: Mapped[Any] = mapped_column(Date, unique=True, nullable=False)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
     email_status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False)
+    email_error: Mapped[str | None] = mapped_column(Text)
+    provider_message_id: Mapped[str | None] = mapped_column(String(200))
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     items: Mapped[list["BriefItem"]] = relationship(back_populates="brief", cascade="all, delete-orphan")

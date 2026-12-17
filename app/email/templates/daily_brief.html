@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <title>Ideas worth your attention — {{BRIEF_DATE}}</title>
+  <style>
+    body { margin:0; padding:0; background:#f3f5f7; color:#17212b; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+    .page { width:100%; background:#f3f5f7; padding:24px 10px; }
+    .card { max-width:680px; margin:0 auto; background:#fff; border-radius:14px; overflow:hidden; }
+    .header { padding:32px 34px 26px; background:#102b3f; color:#fff; }
+    .header h1 { margin:0 0 8px; font-size:27px; line-height:1.2; }
+    .header p { margin:0; color:#c8d8e2; font-size:14px; }
+    .content { padding:22px 34px 32px; }
+    h2 { margin:28px 0 12px; font-size:19px; color:#102b3f; }
+    h3 { margin:0 0 7px; font-size:16px; line-height:1.35; }
+    p { margin:7px 0; font-size:14px; line-height:1.55; }
+    .item { padding:16px 0; border-bottom:1px solid #e8edf0; }
+    .meta { color:#60717d; font-size:12px; }
+    .label { display:inline-block; margin-right:6px; padding:2px 7px; border-radius:9px; background:#edf4f7; color:#31556b; font-size:11px; }
+    a { color:#12658a; text-decoration:underline; }
+    .callout { margin:12px 0; padding:13px 15px; border-left:3px solid #43a1a0; background:#f3f8f8; }
+    .angle { margin:12px 0; padding:14px; border:1px solid #e2e9ec; border-radius:9px; }
+    .footer { padding:20px 34px; color:#71808a; background:#f8fafb; font-size:12px; }
+    @media only screen and (max-width:600px) {
+      .page { padding:0; }
+      .card { border-radius:0; }
+      .header { padding:25px 20px; }
+      .header h1 { font-size:24px; }
+      .content { padding:18px 20px 25px; }
+      .footer { padding:18px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page"><div class="card">
+    <header class="header">
+      <h1>Ideas worth your attention</h1>
+      <p>{{BRIEF_DATE}} · {{READING_MINUTES}} min read · {{ITEM_COUNT}} curated items</p>
+    </header>
+    <main class="content">{{BODY}}</main>
+    <footer class="footer">Every story links to its original source. Post angles are suggestions for your own perspective, not source-author opinions.</footer>
+  </div></div>
+</body>
+</html>

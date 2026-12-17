@@ -4,7 +4,7 @@ A modular personal research assistant that collects public content, ranks and an
 
 ## Current implementation
 
-Milestones 1–3 are implemented: FastAPI foundation, RSS/Hacker News/GitHub ingestion, database persistence and deduplication, plus configurable OpenRouter analysis. Analysis classifies content, ranks it with configurable weights and source credibility, generates source-grounded editorial notes, and clusters similar titles. The OpenRouter adapter uses the OpenAI-compatible chat completions API and validates structured JSON responses against Pydantic schemas. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for verification and remaining work.
+Milestones 1–4 are implemented: RSS/Hacker News/GitHub ingestion, OpenRouter analysis, quality ranking and clustering, daily brief generation, responsive HTML, and Resend delivery with duplicate-send safeguards. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for verification and remaining work.
 
 ## Quick start
 
@@ -48,11 +48,37 @@ docker compose exec app python -m scripts.test_openrouter
 docker compose exec app python -m scripts.analyze_content
 ```
 
-The first command makes two small live API requests using synthetic text, validates both structured response types, and prints the actual models and usage. It does not read or write your database. The analysis command logs each classification batch and synthesis stage while running. It classifies up to `LLM_MAX_CANDIDATES` pending items, then summarizes up to `LLM_SUMMARY_LIMIT` top-ranked items. Defaults are 400 candidates, batch size 10, and 15 summaries; set `LLM_MAX_CANDIDATES=10` temporarily for a smaller analysis run. The model timeout defaults to 120 seconds. It stores scores, editorial notes, story clusters, token use, and any available/configured cost in PostgreSQL. It does not send email yet.
+The first command makes two small live API requests using synthetic text, validates both structured response types, and prints the actual models and usage. It does not read or write your database. The analysis command logs each classification batch and synthesis stage while running. It classifies up to `LLM_MAX_CANDIDATES` pending items, then summarizes up to `LLM_SUMMARY_LIMIT` top-ranked items. Defaults are 400 candidates, batch size 10, and 15 summaries; set `LLM_MAX_CANDIDATES=10` temporarily for a smaller analysis run. The model timeout defaults to 120 seconds. Analysis stores scores, editorial notes, story clusters, token use, and any available/configured cost in PostgreSQL.
+
+## Generate and send the daily briefing
+
+Set a Resend API key, a sender address on a verified sending domain, and the recipient in `.env`:
+
+```env
+RESEND_API_KEY=re_your_key
+EMAIL_FROM="Ideas worth your attention <brief@your-verified-domain.example>"
+EMAIL_TO=you@example.com
+```
+
+Rebuild the app to apply migration `0003` and load configuration, then send a test email to `EMAIL_TO`:
+
+```sh
+docker compose up --build -d app
+docker compose exec app python -m scripts.send_test_email
+```
+
+After the test arrives, build and send today’s briefing:
+
+```sh
+docker compose exec app python -m scripts.generate_brief
+docker compose exec app python -m scripts.run_daily_brief
+```
+
+The brief selects up to 15 analyzed items discovered today and creates source-linked themes, ideas, and post angles. Resend delivery uses a stable per-date idempotency key; a database row lock prevents concurrent duplicate sends. Sending is manual for now; the 7 PM IST schedule comes later.
 
 ## Configuration and integrations
 
-See `.env.example`. RSS and the official Hacker News API need no credentials. Public GitHub REST access works without a token, with lower rate limits; a token is optional. X requires official API access and a suitable plan. OpenRouter is used for AI analysis; Resend requires an API key and verified sender for email delivery. LinkedIn collection must use approved official APIs or permitted public sources; the app does not automate account login or scrape personal accounts.
+See `.env.example`. RSS and the official Hacker News API need no credentials. Public GitHub REST access works without a token, with lower rate limits; a token is optional. X requires official API access and a suitable plan. OpenRouter is used for AI analysis; Resend requires an API key and a verified sender domain. LinkedIn collection must use approved official APIs or permitted public sources; the app does not automate account login or scrape personal accounts.
 
 For a different compatible provider, set `LLM_PROVIDER=openai` and configure `OPENAI_API_KEY` and `OPENAI_MODEL`. News-provider credentials are only needed if a permitted news adapter is selected and enabled.
 

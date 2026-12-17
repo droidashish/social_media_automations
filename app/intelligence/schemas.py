@@ -36,6 +36,30 @@ class EditorialBatch(StrictSchema):
     items: list[EditorialItem]
 
 
+class Theme(StrictSchema):
+    title: str = Field(min_length=1, max_length=140)
+    description: str = Field(min_length=1, max_length=500)
+    item_indexes: list[int] = Field(min_length=1, max_length=15)
+
+
+class BriefInsight(StrictSchema):
+    idea: str = Field(min_length=1, max_length=500)
+    item_indexes: list[int] = Field(min_length=1, max_length=5)
+
+
+class PostAngle(StrictSchema):
+    platform: Literal["LinkedIn", "X", "Either"]
+    angle: str = Field(min_length=1, max_length=500)
+    originality_note: str = Field(min_length=1, max_length=400)
+    item_indexes: list[int] = Field(min_length=1, max_length=5)
+
+
+class BriefSynthesis(StrictSchema):
+    emerging_themes: list[Theme] = Field(max_length=5)
+    thinking_ideas: list[BriefInsight] = Field(max_length=3)
+    post_angles: list[PostAngle] = Field(max_length=2)
+
+
 class RankedSignals(StrictSchema):
     relevance: float
     insight_density: float
