@@ -3,6 +3,7 @@ import json
 
 from app.config import get_settings
 from app.intelligence.provider import OpenRouterProvider
+from app.intelligence.topics import configured_categories
 
 
 async def main() -> None:
@@ -18,7 +19,7 @@ async def main() -> None:
         "engagement": {},
     }
     try:
-        classification, classification_usage = await provider.classify([sample])
+        classification, classification_usage = await provider.classify([sample], categories=configured_categories())
         editorial, editorial_usage = await provider.summarize([{
             **sample,
             "category": classification.items[0].category,

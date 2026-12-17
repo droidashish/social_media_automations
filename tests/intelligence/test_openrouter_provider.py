@@ -7,10 +7,10 @@ from app.config import Settings
 from app.intelligence.provider import LLMConfigurationError, LLMResponseError, OpenRouterProvider
 
 
-def _classification_payload(source_id: str) -> dict:
+def _classification_payload(item_index: int) -> dict:
     return {"items": [{
-        "source_id": source_id,
-        "category": "AI engineering",
+        "item_index": item_index,
+        "category": "AI and artificial intelligence",
         "subcategory": "Agents",
         "content_type": "technical_analysis",
         "geography": "global",
@@ -42,16 +42,18 @@ async def test_provider_sends_json_schema_request_to_openrouter_and_validates_re
         captured["url"] = str(request.url)
         captured["authorization"] = request.headers["Authorization"]
         captured["payload"] = json.loads(request.content)
-        return httpx.Response(200, json=_completion(json.dumps(_classification_payload("item-1"))))
+        return httpx.Response(200, json=_completion(json.dumps(_classification_payload(0))))
 
     provider = OpenRouterProvider(_settings(), http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     try:
-        result, usage = await provider.classify([{"source_id": "item-1", "text": "test source"}])
+        categories = [{"name": "AI and artificial intelligence", "subcategories": ["Agents"]}]
+        result, usage = await provider.classify([{"source_id": "item-1", "text": "test source"}], categories=categories)
     finally:
         await provider.close()
     assert captured["url"] == "https://openrouter.ai/api/v1/chat/completions"
     assert captured["authorization"] == "Bearer test-key"
     assert captured["payload"]["model"] == "test/classifier"
+    assert captured["payload"]["messages"][1]["content"].find("AI and artificial intelligence") >= 0
     assert captured["payload"]["response_format"]["type"] == "json_schema"
     assert result.items[0].relevance == 0.9
     assert usage.input_tokens == 50 and usage.output_tokens == 25
@@ -60,12 +62,31 @@ async def test_provider_sends_json_schema_request_to_openrouter_and_validates_re
 @pytest.mark.asyncio
 async def test_provider_rejects_response_with_unrequested_source_id():
     async def handler(request):
-        return httpx.Response(200, json=_completion(json.dumps(_classification_payload("made-up"))))
+        return httpx.Response(200, json=_completion(json.dumps(_classification_payload(8))))
 
     provider = OpenRouterProvider(_settings(), http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     try:
-        with pytest.raises(LLMResponseError, match="source IDs"):
+        with pytest.raises(LLMResponseError, match="item indexes"):
             await provider.classify([{"source_id": "real-item", "text": "test source"}])
+    finally:
+        await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_provider_rejects_category_outside_configured_taxonomy():
+    def payload_with_general(item_index: int) -> dict:
+        payload = _classification_payload(item_index)
+        payload["items"][0]["category"] = "General"
+        return payload
+
+    async def handler(request):
+        return httpx.Response(200, json=_completion(json.dumps(payload_with_general(0))))
+
+    provider = OpenRouterProvider(_settings(), http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    try:
+        with pytest.raises(LLMResponseError, match="unconfigured categories"):
+            await provider.classify([{"source_id": "item-1", "text": "test source"}],
+                                    categories=[{"name": "AI and artificial intelligence"}])
     finally:
         await provider.close()
 

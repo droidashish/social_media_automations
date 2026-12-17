@@ -12,10 +12,10 @@ from app.database.session import SessionLocal
 from app.intelligence.clustering import cluster_items
 from app.intelligence.provider import OpenRouterProvider, UsageRecord
 from app.intelligence.ranker import RankedSignals, engagement_score, quality_score, source_credibility
+from app.intelligence.topics import configured_categories
 
 logger = structlog.get_logger(__name__)
 RANKING_CONFIG = Path(__file__).resolve().parents[2] / "config" / "ranking.yaml"
-TOPICS_CONFIG = Path(__file__).resolve().parents[2] / "config" / "topics.yaml"
 
 
 def _estimated_cost(usage: UsageRecord) -> float | None:
@@ -32,11 +32,6 @@ def _ranking_priors() -> dict[str, float]:
     config: dict[str, Any] = yaml.safe_load(RANKING_CONFIG.read_text()) or {}
     sources = config.get("sources", {})
     return {**sources, "default": config.get("default", 0.6)}
-
-
-def _topic_categories() -> list[dict[str, Any]]:
-    config: dict[str, Any] = yaml.safe_load(TOPICS_CONFIG.read_text()) or {}
-    return config.get("categories", [])
 
 
 async def _record_usage(usage: UsageRecord) -> None:
@@ -59,10 +54,9 @@ async def _classify(provider: OpenRouterProvider, candidates: list[dict[str, Any
     for offset in range(0, len(candidates), batch_size):
         batch = candidates[offset:offset + batch_size]
         response, usage = await provider.classify(batch, categories=categories)
-        by_id = {str(item["id"]): item for item in batch}
         updates = []
         for classification in response.items:
-            candidate = by_id[classification.source_id]
+            candidate = batch[classification.item_index]
             engagement = engagement_score(candidate["engagement"])
             score = quality_score(RankedSignals(
                 relevance=classification.relevance,
@@ -72,7 +66,7 @@ async def _classify(provider: OpenRouterProvider, candidates: list[dict[str, Any
                 engagement=engagement,
             ))
             updates.append({
-                "id": UUID(classification.source_id),
+                "id": UUID(candidate["id"]),
                 "category": classification.category,
                 "subcategory": classification.subcategory,
                 "content_type": classification.content_type,
@@ -100,11 +94,11 @@ async def _summarize(provider: OpenRouterProvider, candidates: list[dict[str, An
     if not candidates:
         return 0, None
     response, usage = await provider.summarize(candidates)
-    by_id = {item.source_id: item for item in response.items}
+    by_index = {item.item_index: item for item in response.items}
     async with SessionLocal() as session:
         async with session.begin():
-            for candidate in candidates:
-                editorial = by_id[candidate["source_id"]]
+            for index, candidate in enumerate(candidates):
+                editorial = by_index[index]
                 await session.execute(update(ContentItem).where(
                     ContentItem.id == UUID(candidate["source_id"])
                 ).values(
@@ -164,7 +158,7 @@ async def analyze_pending(provider: OpenRouterProvider | None = None) -> dict[st
             "text": item.raw_text or "", "engagement": item.engagement_metadata or {},
         } for item, source_name in rows]
         classified, classify_usage = await _classify(
-            active_provider, candidates, settings.llm_batch_size, _ranking_priors(), _topic_categories()
+            active_provider, candidates, settings.llm_batch_size, _ranking_priors(), configured_categories()
         ) if candidates else (0, [])
         report["classified"] = classified
         report["usage"].extend(item.__dict__ for item in classify_usage)

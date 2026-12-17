@@ -8,7 +8,7 @@ class StrictSchema(BaseModel):
 
 
 class ItemClassification(StrictSchema):
-    source_id: str
+    item_index: int = Field(ge=0)
     category: str = Field(min_length=1, max_length=100)
     subcategory: str | None = Field(max_length=150)
     content_type: Literal["article", "technical_analysis", "technical_opinion", "announcement",
@@ -24,7 +24,7 @@ class ClassificationBatch(StrictSchema):
 
 
 class EditorialItem(StrictSchema):
-    source_id: str
+    item_index: int = Field(ge=0)
     summary: str = Field(min_length=1, max_length=900)
     why_it_matters: str = Field(min_length=1, max_length=700)
     interesting_insight: str = Field(min_length=1, max_length=700)
