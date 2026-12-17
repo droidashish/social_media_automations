@@ -1,0 +1,23 @@
+feeds:
+  - name: MIT Technology Review
+    url: https://www.technologyreview.com/feed/
+    category: technology
+  - name: The Verge
+    url: https://www.theverge.com/rss/index.xml
+    category: technology
+  - name: TechCrunch
+    url: https://techcrunch.com/feed/
+    category: startups
+  - name: Hacker News RSS
+    url: https://hnrss.org/frontpage
+    category: engineering
+  - name: NASA
+    url: https://www.nasa.gov/feed/
+    category: science
+
+github_queries:
+  - "topic:ai-agent stars:>20"
+  - "topic:llm stars:>50"
+  - "topic:machine-learning pushed:>2026-10-01"
+  - "topic:developer-tools stars:>50"
+  - "topic:distributed-systems stars:>20"

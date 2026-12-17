@@ -1,0 +1,23 @@
+categories:
+  - name: AI and artificial intelligence
+    subcategories: [generative AI, LLMs, AI agents, agentic workflows, RAG, AI infrastructure, inference, evaluation, AI coding, enterprise AI]
+  - name: Software engineering
+    subcategories: [backend engineering, distributed systems, architecture, databases, cloud infrastructure, developer tools, engineering productivity]
+  - name: Startups and business
+    subcategories: [AI startups, venture capital, business models, SaaS economics, AI-native companies, company strategy, entrepreneurship]
+  - name: Technology and science
+    subcategories: [space, aerospace, robotics, semiconductors, energy, biotechnology, scientific research, emerging technology]
+  - name: Business, economics and world affairs
+    subcategories: [global economy, Indian economy, technology policy, international business, geopolitics, markets, industry]
+  - name: Contrarian thinking
+    subcategories: [expert disagreement, criticism, challenged assumptions, technology debate, business debate]
+content_types:
+  - article
+  - technical_analysis
+  - technical_opinion
+  - announcement
+  - discussion
+  - research
+  - business_story
+  - news
+  - other

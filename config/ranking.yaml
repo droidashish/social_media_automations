@@ -1,0 +1,9 @@
+default: 0.60
+sources:
+  hackernews: 0.65
+  github: 0.70
+  "rss:MIT Technology Review": 0.88
+  "rss:The Verge": 0.78
+  "rss:TechCrunch": 0.78
+  "rss:Hacker News RSS": 0.68
+  "rss:NASA": 0.88

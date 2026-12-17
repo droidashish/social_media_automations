@@ -1,0 +1,44 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class StrictSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ItemClassification(StrictSchema):
+    source_id: str
+    category: str = Field(min_length=1, max_length=100)
+    subcategory: str | None = Field(max_length=150)
+    content_type: Literal["article", "technical_analysis", "technical_opinion", "announcement",
+                          "discussion", "research", "business_story", "news", "other"]
+    geography: str = Field(max_length=100)
+    relevance: float = Field(ge=0, le=1)
+    insight_density: float = Field(ge=0, le=1)
+    novelty: float = Field(ge=0, le=1)
+
+
+class ClassificationBatch(StrictSchema):
+    items: list[ItemClassification]
+
+
+class EditorialItem(StrictSchema):
+    source_id: str
+    summary: str = Field(min_length=1, max_length=900)
+    why_it_matters: str = Field(min_length=1, max_length=700)
+    interesting_insight: str = Field(min_length=1, max_length=700)
+    fact_opinion: Literal["fact", "opinion", "mixed", "unclear"]
+    evidence_confidence: Literal["high", "medium", "low"]
+
+
+class EditorialBatch(StrictSchema):
+    items: list[EditorialItem]
+
+
+class RankedSignals(StrictSchema):
+    relevance: float
+    insight_density: float
+    novelty: float
+    source_credibility: float
+    engagement: float | None = None

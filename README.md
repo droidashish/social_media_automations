@@ -1,37 +1,64 @@
 # Content Intelligence
 
-A modular personal research assistant that collects public content, ranks and analyses it, then emails a daily briefing. The service is designed for Python 3.12+, PostgreSQL with pgvector, and a small Ubuntu VPS.
+A modular personal research assistant that collects public content, ranks and analyses it, then emails a daily briefing. The service targets Python 3.12+, PostgreSQL with pgvector, and a small Ubuntu VPS.
 
 ## Current implementation
 
-Milestone 1 is implemented: FastAPI foundation, optional integration configuration, structured logging, validated shared content schema, SQLAlchemy 2 models, Alembic setup, Docker Compose with PostgreSQL/pgvector, and foundation tests. Collection and delivery adapters are scheduled for later milestones.
-
-See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the staged plan and [PROJECT_STATUS.md](PROJECT_STATUS.md) for current status.
+Milestones 1–3 are implemented: FastAPI foundation, RSS/Hacker News/GitHub ingestion, database persistence and deduplication, plus configurable OpenRouter analysis. Analysis classifies content, ranks it with configurable weights and source credibility, generates source-grounded editorial notes, and clusters similar titles. The OpenRouter adapter uses the OpenAI-compatible chat completions API and validates structured JSON responses against Pydantic schemas. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for verification and remaining work.
 
 ## Quick start
 
-1. Install Docker Compose and copy `.env.example` to `.env`.
-2. Set a strong `POSTGRES_PASSWORD` in `.env` for deployment. Compose defaults to a local development password otherwise.
-3. Start the application and database:
+1. Copy `.env.example` to `.env` and set a strong `POSTGRES_PASSWORD` for deployment.
+2. Start the app and database:
 
    ```sh
-   docker compose up --build
+   docker compose up --build -d
    ```
 
-   The app container applies Alembic migrations before starting FastAPI.
-4. Check `http://localhost:8000/health`.
+   The app container applies Alembic migrations before starting FastAPI. Check `http://localhost:8000/health`; it returns `{"status":"ok"}`.
 
-The health endpoint does not require third-party credentials. Startup logs list enabled integrations with missing credentials. The service can start without X, LinkedIn, OpenAI, news, or email credentials.
+The health endpoint does not need third-party credentials. Startup logs list enabled integrations with missing credentials. Collection works without OpenRouter, X, LinkedIn, news, or email credentials.
 
-## Configuration
+## Run collection
 
-See `.env.example`. RSS and the official Hacker News API need no credentials. Public GitHub REST access also works without a token, with lower rate limits; a token is optional. X requires an official X API bearer token and a plan that permits the requested recent search. OpenAI is required for AI analysis, Resend requires an API key and verified sender for email delivery, and a news search key is needed only if a future news adapter is enabled. LinkedIn integrations must use approved official APIs or permitted public sources; no account login or scraping is supported.
+```sh
+docker compose exec app python -m scripts.run_pipeline
+```
 
-Model names and provider settings are configurable. No model pricing is assumed. News provider pricing must be evaluated before enabling one.
+Feeds and GitHub queries are configured in `config/sources.yaml`. Failed feeds or searches are logged and do not block other sources. PostgreSQL deduplicates by source ID, canonical URL, and exact title/text fingerprint.
+
+## Configure OpenRouter and analyze
+
+Create an OpenRouter API key, then set these values in `.env`:
+
+```env
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=your-openrouter-key
+OPENROUTER_MODEL=provider/model-id
+OPENROUTER_CLASSIFICATION_MODEL=provider/model-id
+```
+
+The classification model defaults to `OPENROUTER_MODEL` if left blank. Choose a model/provider route that supports JSON Schema structured outputs; support differs by model and provider. OpenRouter has limited free model requests subject to current account and model quotas; check its [pricing and rate limits](https://openrouter.ai/pricing/). The app does not hardcode model prices. Optional `LLM_INPUT_COST_PER_MILLION` and `LLM_OUTPUT_COST_PER_MILLION` settings let it estimate cost if the provider response does not report it.
+
+Restart Compose so the container reads the new environment, then analyze content already collected:
+
+```sh
+docker compose up --build -d app
+docker compose exec app python -m scripts.test_openrouter
+docker compose exec app python -m scripts.analyze_content
+```
+
+The first command makes two small live API requests using synthetic text, validates both structured response types, and prints the actual models and usage. It does not read or write your database. The analysis command classifies up to `LLM_MAX_CANDIDATES` pending items in batches, then summarizes up to `LLM_SUMMARY_LIMIT` top-ranked items. Defaults are 400 candidates, batch size 10, and 15 summaries. It stores scores, editorial notes, story clusters, token use, and any available/configured cost in PostgreSQL. It does not send email yet.
+
+## Configuration and integrations
+
+See `.env.example`. RSS and the official Hacker News API need no credentials. Public GitHub REST access works without a token, with lower rate limits; a token is optional. X requires official API access and a suitable plan. OpenRouter is used for AI analysis; Resend requires an API key and verified sender for email delivery. LinkedIn collection must use approved official APIs or permitted public sources; the app does not automate account login or scrape personal accounts.
+
+For a different compatible provider, set `LLM_PROVIDER=openai` and configure `OPENAI_API_KEY` and `OPENAI_MODEL`. News-provider credentials are only needed if a permitted news adapter is selected and enabled.
 
 ## Development and tests
 
-The target runtime is Python 3.12+. Create a virtual environment and install dependencies:
+Use Python 3.12+:
 
 ```sh
 python3.12 -m venv .venv
@@ -40,8 +67,8 @@ pip install -r requirements.txt
 pytest
 ```
 
-To run against local PostgreSQL, set `DATABASE_URL` to a PostgreSQL async URL and run `alembic upgrade head`. The system Python on the initial development host was 3.9.6 and cannot execute the target stack; use Python 3.12 or Docker.
+To run against a local PostgreSQL instance, set `DATABASE_URL` to its async URL and run `alembic upgrade head`. Docker Compose runs the app and database together.
 
 ## Deployment
 
-For an Ubuntu VPS, install Docker Engine and Compose, clone this repository, configure `.env` with a strong database password and required service credentials, then run `docker compose up --build -d`. Keep the Compose database volume backed up. Terminate TLS with a reverse proxy before exposing administrative API endpoints publicly. Scheduled jobs and the remaining API routes are added in later milestones.
+On an Ubuntu VPS, install Docker Engine and Compose, configure `.env` with a strong database password and provider credentials, then run `docker compose up --build -d`. Keep the database volume backed up and put a TLS reverse proxy in front of any public API endpoints. Daily scheduling, email delivery, and the admin API are later milestones.

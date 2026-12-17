@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (Boolean, Date, DateTime, Float, ForeignKey, Index, Integer,
-                        String, Text, UniqueConstraint, func)
+                        String, Text, UniqueConstraint)
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -32,6 +32,7 @@ class Source(Base):
 
 class Author(Base):
     __tablename__ = "authors"
+    __table_args__ = (UniqueConstraint("source", "name", name="uq_author_source_name"),)
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(300), nullable=False)
     profile_url: Mapped[str | None] = mapped_column(Text)
@@ -57,6 +58,7 @@ class ContentItem(Base):
     __table_args__ = (
         UniqueConstraint("source_id", "external_id", name="uq_content_source_external"),
         UniqueConstraint("canonical_url", name="uq_content_canonical_url"),
+        UniqueConstraint("content_fingerprint", name="uq_content_fingerprint"),
         Index("ix_content_published_at", "published_at"),
     )
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -64,6 +66,7 @@ class ContentItem(Base):
     external_id: Mapped[str] = mapped_column(String(300), nullable=False)
     author_id: Mapped[UUID | None] = mapped_column(ForeignKey("authors.id", ondelete="SET NULL"))
     canonical_url: Mapped[str] = mapped_column(Text, nullable=False)
+    content_fingerprint: Mapped[str | None] = mapped_column(String(64))
     title: Mapped[str | None] = mapped_column(Text)
     raw_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -71,8 +74,15 @@ class ContentItem(Base):
     engagement_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
     category: Mapped[str | None] = mapped_column(String(100))
     content_type: Mapped[str | None] = mapped_column(String(100))
+    subcategory: Mapped[str | None] = mapped_column(String(150))
+    geography: Mapped[str | None] = mapped_column(String(100))
     summary: Mapped[str | None] = mapped_column(Text)
+    why_it_matters: Mapped[str | None] = mapped_column(Text)
+    interesting_insight: Mapped[str | None] = mapped_column(Text)
+    fact_opinion: Mapped[str | None] = mapped_column(String(20))
+    evidence_confidence: Mapped[str | None] = mapped_column(String(20))
     relevance_score: Mapped[float | None] = mapped_column(Float)
+    insight_density_score: Mapped[float | None] = mapped_column(Float)
     quality_score: Mapped[float | None] = mapped_column(Float)
     novelty_score: Mapped[float | None] = mapped_column(Float)
     cluster_id: Mapped[UUID | None] = mapped_column(ForeignKey("content_clusters.id", ondelete="SET NULL"))
@@ -126,3 +136,15 @@ class CollectionRun(Base):
     status: Mapped[str] = mapped_column(String(30), default="running", nullable=False)
     items_collected: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text)
+
+
+class LLMUsage(Base):
+    __tablename__ = "llm_usage"
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    operation: Mapped[str] = mapped_column(String(50), nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    estimated_cost_usd: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
